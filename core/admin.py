@@ -8,7 +8,9 @@ from .models import (
     Doador,
     DoadorBadge,
     ImpactoLog,
+    Mensagem,
     MetaCampanha,
+    Noticia,
     User,
 )
 
@@ -23,7 +25,8 @@ class CustomUserAdmin(UserAdmin):
 
 @admin.register(Doador)
 class DoadorAdmin(admin.ModelAdmin):
-    list_display = ("user", "total_doado", "city", "state", "desde")
+    list_display = ("user", "total_doado", "socio", "socio_desde", "city", "state", "desde")
+    list_filter = ("socio", "state")
     search_fields = ("user__username", "user__email")
 
 
@@ -40,25 +43,42 @@ class MetaAdmin(admin.ModelAdmin):
     search_fields = ("titulo",)
 
 
+@admin.register(Noticia)
+class NoticiaAdmin(admin.ModelAdmin):
+    list_display = ("titulo", "categoria", "publicada", "destaque", "publicada_em", "autor")
+    list_filter = ("publicada", "destaque", "categoria")
+    search_fields = ("titulo", "resumo", "conteudo")
+    prepopulated_fields = {"slug": ("titulo",)}
+
+
 @admin.register(Doacao)
 class DoacaoAdmin(admin.ModelAdmin):
-    list_display = ("id", "doador", "valor", "metodo", "status", "criada_em")
-    list_filter = ("status", "metodo")
+    list_display = ("id", "doador", "valor", "metodo", "recorrente", "status", "criada_em")
+    list_filter = ("status", "metodo", "recorrente")
     search_fields = ("doador__user__username",)
 
 
 @admin.register(Badge)
 class BadgeAdmin(admin.ModelAdmin):
-    list_display = ("nome", "slug", "criterio_valor")
+    list_display = ("nome", "slug", "tipo", "criterio_valor", "criterio_meses", "ordem")
+    list_filter = ("tipo",)
     prepopulated_fields = {"slug": ("nome",)}
 
 
 @admin.register(DoadorBadge)
 class DoadorBadgeAdmin(admin.ModelAdmin):
     list_display = ("doador", "badge", "obtida_em")
+    list_filter = ("badge",)
 
 
 @admin.register(ImpactoLog)
 class ImpactoLogAdmin(admin.ModelAdmin):
-    list_display = ("tipo", "meta", "criado_em")
+    list_display = ("tipo", "meta", "valor_numerico", "unidade", "criado_em")
     list_filter = ("tipo",)
+
+
+@admin.register(Mensagem)
+class MensagemAdmin(admin.ModelAdmin):
+    list_display = ("nome", "email", "assunto", "lida", "respondida", "criada_em")
+    list_filter = ("assunto", "lida", "respondida")
+    search_fields = ("nome", "email", "mensagem")
