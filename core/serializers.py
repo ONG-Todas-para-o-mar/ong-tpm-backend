@@ -73,6 +73,7 @@ class MetaSerializer(serializers.ModelSerializer):
             "progresso_pct",
             "prazo",
             "ativa",
+            "imagem",
             "criada_em",
         ]
         read_only_fields = ["valor_atual", "criada_em"]

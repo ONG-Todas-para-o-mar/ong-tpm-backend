@@ -44,6 +44,7 @@ class MetaCampanha(models.Model):
     valor_atual = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     prazo = models.DateField(null=True, blank=True)
     ativa = models.BooleanField(default=True)
+    imagem = models.ImageField(upload_to="campanhas/", blank=True, null=True)
     criada_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
