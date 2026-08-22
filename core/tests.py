@@ -578,3 +578,43 @@ def test_perfil_de_doador_e_recriado_se_sumir(doador_user):
     doador_user.save()
     assert Doador.objects.filter(user=doador_user).exists()
 
+@pytest.mark.django_db
+def test_health_check_publico(api):
+    r = api.get("/api/health/")
+    assert r.status_code == 200
+    assert r.data == {"status": "ok", "banco": "ok"}
+
+
+@pytest.mark.django_db
+def test_criar_admin_pelo_comando():
+    from django.core.management import call_command
+
+    call_command("criar_admin", email="gestao@tpmar.org", senha="SenhaLonga123")
+    user = User.objects.get(username="gestao@tpmar.org")
+    assert user.is_admin_ong and user.is_staff and user.is_superuser
+    assert user.check_password("SenhaLonga123")
+    assert not Doador.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_criar_admin_recusa_senha_curta():
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    with pytest.raises(CommandError):
+        call_command("criar_admin", email="gestao@tpmar.org", senha="curta")
+
+
+@pytest.mark.django_db
+def test_criar_admin_preserva_senha_com_flag():
+    from django.core.management import call_command
+
+    call_command("criar_admin", email="gestao@tpmar.org", senha="SenhaLonga123")
+    call_command(
+        "criar_admin",
+        email="gestao@tpmar.org",
+        senha="OutraSenha4567",
+        sem_sobrescrever=True,
+    )
+    assert User.objects.get(username="gestao@tpmar.org").check_password("SenhaLonga123")
+

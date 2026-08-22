@@ -4,7 +4,9 @@ from datetime import timedelta
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.conf import settings
+from django.db import connection
 from django.db.models import Count, Q, Sum
+from django.db.utils import OperationalError
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
@@ -36,6 +38,7 @@ from .serializers import (
     DashboardPublicoSerializer,
     DoacaoSerializer,
     DoadorSerializer,
+    HealthCheckSerializer,
     ImpactoLogSerializer,
     MensagemSerializer,
     MetaDetalheSerializer,
@@ -53,6 +56,23 @@ from .serializers import (
 
 def _is_admin(request):
     return bool(request.user and request.user.is_authenticated and request.user.is_admin_ong)
+
+
+class HealthCheckView(generics.GenericAPIView):
+    """Usada por monitores de uptime e pelo health check da hospedagem."""
+
+    permission_classes = [AllowAny]
+    serializer_class = HealthCheckSerializer
+
+    def get(self, request):
+        try:
+            connection.ensure_connection()
+            banco = "ok"
+        except OperationalError:
+            banco = "indisponivel"
+
+        payload = {"status": "ok" if banco == "ok" else "degradado", "banco": banco}
+        return Response(payload, status=200 if banco == "ok" else 503)
 
 
 class RegisterView(generics.CreateAPIView):

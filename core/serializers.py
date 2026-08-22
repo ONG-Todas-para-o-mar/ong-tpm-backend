@@ -432,3 +432,8 @@ class SociosSerializer(serializers.Serializer):
     total_socios = serializers.IntegerField()
     total_com_selo = serializers.IntegerField()
     selos = SeloComSociosSerializer(many=True)
+
+
+class HealthCheckSerializer(serializers.Serializer):
+    status = serializers.CharField()
+    banco = serializers.CharField()

@@ -15,6 +15,8 @@ router.register("mensagens", views.MensagemViewSet, basename="mensagem")
 router.register("doadores", views.DoadorViewSet, basename="doador")
 
 urlpatterns = [
+    path("health/", views.HealthCheckView.as_view(), name="health"),
+
     path("auth/register/", views.RegisterView.as_view(), name="register"),
     path("auth/login/", TokenObtainPairView.as_view(), name="token-obtain"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token-refresh"),

@@ -93,6 +93,29 @@ WHITENOISE_AUTOREFRESH = DEBUG
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Armazenamento das imagens enviadas pelo painel (campanhas e noticias).
+# Sem S3_BUCKET, grava no disco local — bom em dev, mas some a cada redeploy em producao.
+S3_BUCKET = config("S3_BUCKET", default="")
+
+if S3_BUCKET:
+    S3_ENDPOINT_URL = config("S3_ENDPOINT_URL")
+    S3_PUBLIC_URL = config("S3_PUBLIC_URL", default="")
+
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+        "OPTIONS": {
+            "bucket_name": S3_BUCKET,
+            "endpoint_url": S3_ENDPOINT_URL,
+            "access_key": config("S3_ACCESS_KEY"),
+            "secret_key": config("S3_SECRET_KEY"),
+            "region_name": config("S3_REGION", default="us-east-1"),
+            "custom_domain": S3_PUBLIC_URL.replace("https://", "").rstrip("/") or None,
+            "querystring_auth": False,
+            "file_overwrite": False,
+            "default_acl": None,
+        },
+    }
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
