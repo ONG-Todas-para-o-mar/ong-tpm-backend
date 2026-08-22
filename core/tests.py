@@ -14,7 +14,11 @@ from core.models import (
     Mensagem,
     MetaCampanha,
     Noticia,
+    PostInstagram,
     User,
+    Video,
+    extrair_codigo_instagram,
+    extrair_youtube_id,
 )
 
 
@@ -618,3 +622,111 @@ def test_criar_admin_preserva_senha_com_flag():
     )
     assert User.objects.get(username="gestao@tpmar.org").check_password("SenhaLonga123")
 
+
+@pytest.mark.parametrize(
+    "entrada,esperado",
+    [
+        ("https://www.youtube.com/watch?v=bGmBlcmGnMo", "bGmBlcmGnMo"),
+        ("https://youtu.be/_L8NeGwfjUw", "_L8NeGwfjUw"),
+        ("https://www.youtube.com/embed/-VJQsgFPLAI?rel=0", "-VJQsgFPLAI"),
+        ("https://www.youtube.com/shorts/wWdWPHi6MIU", "wWdWPHi6MIU"),
+        ("IcK9PPoDD_s", "IcK9PPoDD_s"),
+        ("qualquer coisa", ""),
+    ],
+)
+def test_extrai_id_do_youtube(entrada, esperado):
+    assert extrair_youtube_id(entrada) == esperado
+
+
+@pytest.mark.parametrize(
+    "entrada,esperado",
+    [
+        ("https://www.instagram.com/p/Dbajq6KEbFn/", "Dbajq6KEbFn"),
+        ("https://www.instagram.com/reel/DbYXA6BRAd1", "DbYXA6BRAd1"),
+        ("https://instagram.com/tpmtodasparaomar", ""),
+    ],
+)
+def test_extrai_codigo_do_instagram(entrada, esperado):
+    assert extrair_codigo_instagram(entrada) == esperado
+
+
+@pytest.mark.django_db
+def test_video_aceita_url_completa_e_guarda_so_o_id(api, admin_user):
+    api.force_authenticate(admin_user)
+    r = api.post(
+        "/api/videos/",
+        {
+            "titulo": "Maré Feminina",
+            "youtube_id": "https://www.youtube.com/watch?v=bGmBlcmGnMo",
+            "veiculo": "Canal OFF",
+        },
+        format="json",
+    )
+    assert r.status_code == 201
+    assert r.data["youtube_id"] == "bGmBlcmGnMo"
+    assert r.data["embed_url"] == "https://www.youtube-nocookie.com/embed/bGmBlcmGnMo"
+    assert r.data["thumbnail"].endswith("bGmBlcmGnMo/hqdefault.jpg")
+
+
+@pytest.mark.django_db
+def test_video_recusa_link_invalido(api, admin_user):
+    api.force_authenticate(admin_user)
+    r = api.post(
+        "/api/videos/", {"titulo": "X", "youtube_id": "nao-e-link"}, format="json"
+    )
+    assert r.status_code == 400
+    assert "youtube_id" in r.data
+
+
+@pytest.mark.django_db
+def test_video_despublicado_some_do_publico(api, admin_user):
+    Video.objects.create(titulo="Rascunho", youtube_id="bGmBlcmGnMo", publicado=False)
+    assert api.get("/api/videos/").data == []
+
+    api.force_authenticate(admin_user)
+    assert len(api.get("/api/videos/").data) == 1
+
+
+@pytest.mark.django_db
+def test_video_escrita_exige_admin(api, doador_user):
+    api.force_authenticate(doador_user)
+    r = api.post(
+        "/api/videos/", {"titulo": "X", "youtube_id": "bGmBlcmGnMo"}, format="json"
+    )
+    assert r.status_code == 403
+
+
+@pytest.mark.django_db
+def test_post_instagram_expoe_codigo_e_embed(api, admin_user):
+    api.force_authenticate(admin_user)
+    r = api.post(
+        "/api/instagram/",
+        {"url": "https://www.instagram.com/p/Dbajq6KEbFn/", "legenda": "Turma de sábado"},
+        format="json",
+    )
+    assert r.status_code == 201
+    assert r.data["codigo"] == "Dbajq6KEbFn"
+    assert r.data["embed_url"] == "https://www.instagram.com/p/Dbajq6KEbFn/embed"
+
+
+@pytest.mark.django_db
+def test_post_instagram_recusa_link_de_perfil(api, admin_user):
+    api.force_authenticate(admin_user)
+    r = api.post(
+        "/api/instagram/",
+        {"url": "https://www.instagram.com/tpmtodasparaomar"},
+        format="json",
+    )
+    assert r.status_code == 400
+    assert "url" in r.data
+
+
+@pytest.mark.django_db
+def test_post_instagram_despublicado_some_do_publico(api, admin_user):
+    PostInstagram.objects.create(
+        url="https://www.instagram.com/p/Dbajq6KEbFn/", publicado=False
+    )
+    assert api.get("/api/instagram/").data == []
+
+    api.force_authenticate(admin_user)
+    assert len(api.get("/api/instagram/").data) == 1

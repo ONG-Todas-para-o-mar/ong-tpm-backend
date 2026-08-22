@@ -1,6 +1,30 @@
+import re
+
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
+
+YOUTUBE_ID = re.compile(
+    r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/|live/))([A-Za-z0-9_-]{11})"
+)
+INSTAGRAM_CODIGO = re.compile(r"instagram\.com/(?:p|reel|tv)/([A-Za-z0-9_-]+)")
+
+
+def extrair_youtube_id(valor):
+    """Aceita a URL inteira ou so o id de 11 caracteres."""
+    valor = (valor or "").strip()
+    achado = YOUTUBE_ID.search(valor)
+    if achado:
+        return achado.group(1)
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", valor):
+        return valor
+    return ""
+
+
+def extrair_codigo_instagram(url):
+    achado = INSTAGRAM_CODIGO.search(url or "")
+    return achado.group(1) if achado else ""
 
 
 class User(AbstractUser):
@@ -245,3 +269,79 @@ class Mensagem(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class Video(models.Model):
+    """Aparicoes da ONG na midia — a aba "TPM na Midia"."""
+
+    titulo = models.CharField(max_length=200)
+    youtube_id = models.CharField(max_length=20, unique=True)
+    veiculo = models.CharField(max_length=80, blank=True)
+    descricao = models.TextField(blank=True)
+    publicado_em = models.DateField(null=True, blank=True)
+    ordem = models.PositiveIntegerField(default=0)
+    publicado = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ordem", "-publicado_em", "-criado_em"]
+        verbose_name = "Vídeo"
+        verbose_name_plural = "Vídeos"
+
+    def __str__(self):
+        return self.titulo
+
+    def clean(self):
+        codigo = extrair_youtube_id(self.youtube_id)
+        if not codigo:
+            raise ValidationError({"youtube_id": "Cole o link do vídeo ou o id de 11 caracteres."})
+        self.youtube_id = codigo
+
+    def save(self, *args, **kwargs):
+        self.youtube_id = extrair_youtube_id(self.youtube_id) or self.youtube_id
+        super().save(*args, **kwargs)
+
+    @property
+    def url(self):
+        return f"https://www.youtube.com/watch?v={self.youtube_id}"
+
+    @property
+    def embed_url(self):
+        return f"https://www.youtube-nocookie.com/embed/{self.youtube_id}"
+
+    @property
+    def thumbnail(self):
+        return f"https://i.ytimg.com/vi/{self.youtube_id}/hqdefault.jpg"
+
+
+class PostInstagram(models.Model):
+    """Posts do Instagram exibidos na aba "Fique por dentro"."""
+
+    url = models.URLField(max_length=300, unique=True)
+    legenda = models.TextField(blank=True)
+    publicado_em = models.DateField(null=True, blank=True)
+    ordem = models.PositiveIntegerField(default=0)
+    publicado = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ordem", "-publicado_em", "-criado_em"]
+        verbose_name = "Post do Instagram"
+        verbose_name_plural = "Posts do Instagram"
+
+    def __str__(self):
+        return self.codigo or self.url
+
+    def clean(self):
+        if not extrair_codigo_instagram(self.url):
+            raise ValidationError(
+                {"url": "Use o link de um post, reel ou IGTV (instagram.com/p/...)."}
+            )
+
+    @property
+    def codigo(self):
+        return extrair_codigo_instagram(self.url)
+
+    @property
+    def embed_url(self):
+        return f"https://www.instagram.com/p/{self.codigo}/embed" if self.codigo else ""

@@ -29,6 +29,7 @@ A TPM API é o núcleo do sistema de doações da ONG. Ela oferece:
 - **Cadastro e autenticação** de doadores via JWT, com recuperação e troca de senha
 - **Gerenciamento de campanhas** (metas) com CRUD completo, upload de foto e progresso em tempo real
 - **Painel de notícias** com rascunho, publicação, destaque e slug automático
+- **TPM na Mídia e Fique por dentro**: vídeos do YouTube e posts do Instagram gerenciados pelo painel
 - **Processamento de doações** com rastreamento de status (pendente → confirmada / falha) e confirmação manual pela equipe
 - **Selos de sócio** concedidos automaticamente por valor acumulado ou por meses de contribuição recorrente, além de selos de atribuição manual
 - **Ranking público** dos maiores doadores (opt-in, com filtro de sócios)
@@ -105,7 +106,9 @@ Categoria
       ├── ImpactoLog (FK)
       └── Noticia (FK, opcional)
 
-Mensagem  (independente — caixa de entrada do contato)
+Mensagem       (independente — caixa de entrada do contato)
+Video          (independente — aba "TPM na Mídia")
+PostInstagram  (independente — aba "Fique por dentro")
 ```
 
 | Modelo | Descrição |
@@ -120,6 +123,8 @@ Mensagem  (independente — caixa de entrada do contato)
 | `DoadorBadge` | Relação doador ↔ selo com data de obtenção |
 | `ImpactoLog` | Registro de impacto (tipo, descrição, valor numérico, unidade) vinculado a uma meta |
 | `Mensagem` | Contato recebido pelo site, com marcação de lida/respondida |
+| `Video` | Aparição na mídia. Aceita a URL inteira do YouTube e guarda só o id de 11 caracteres |
+| `PostInstagram` | Publicação do Instagram exibida no site; guarda o permalink e deriva o código do embed |
 
 ### Lógica Reativa via Signals
 
@@ -181,6 +186,18 @@ Prefixo base: `/api/`
 | `DELETE` | `/api/noticias/{slug}/` | Excluir notícia | 🔑 Admin ONG |
 
 > Publicar preenche `publicada_em` automaticamente; despublicar limpa o campo.
+
+### Mídia e redes
+
+| Método | Rota | Descrição | Auth |
+|---|---|---|---|
+| `GET` | `/api/videos/` | Vídeos da aba TPM na Mídia (público vê só os publicados) | Público |
+| `POST/PATCH/DELETE` | `/api/videos/{id}/` | Gerenciar vídeos | 🔑 Admin ONG |
+| `GET` | `/api/instagram/` | Posts da aba Fique por dentro | Público |
+| `POST/PATCH/DELETE` | `/api/instagram/{id}/` | Gerenciar publicações | 🔑 Admin ONG |
+
+> Em `POST /api/videos/` dá para colar o endereço inteiro (`youtu.be/...`, `watch?v=...`,
+> `/shorts/...`, com ou sem query string) — a API reduz ao id e devolve `embed_url` e `thumbnail`.
 
 ### Doações
 
@@ -356,6 +373,8 @@ A suíte cobre, entre outros casos:
 - ✅ Ranking respeita opt-out de privacidade, filtra sócios e usa o selo de maior ordem
 - ✅ Painel do doador retorna resumo, posição e próximo selo
 - ✅ Troca de senha e fluxo completo de recuperação
+- ✅ Extração do id do YouTube e do código do Instagram a partir de várias formas de link
+- ✅ Vídeo e post despublicados somem para o público e continuam visíveis para o admin
 
 ---
 

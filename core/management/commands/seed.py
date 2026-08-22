@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.models import Badge, Categoria, MetaCampanha, Noticia
+from core.models import Badge, Categoria, MetaCampanha, Noticia, PostInstagram, Video
 
 CATEGORIAS = [
     "Educação",
@@ -165,6 +165,58 @@ NOTICIAS = [
 ]
 
 
+# Vídeos e posts que já estavam no site atual da ONG (tpmtodasparaomar.com).
+VIDEOS = [
+    {
+        "youtube_id": "bGmBlcmGnMo",
+        "titulo": "A coragem é um substantivo feminino e elas podem provar! | Maré Feminina",
+        "veiculo": "Canal OFF",
+        "ordem": 1,
+    },
+    {
+        "youtube_id": "_L8NeGwfjUw",
+        "titulo": "Ativista, resiliente e empoderada: Nuala Costa | Janaínas: Deusas do Mar",
+        "veiculo": "Canal OFF",
+        "ordem": 2,
+    },
+    {
+        "youtube_id": "-VJQsgFPLAI",
+        "titulo": "O surfe e a comunidade LGBTQIA+ | Entrevista com Nuala Costa",
+        "veiculo": "Canal OFF",
+        "ordem": 3,
+    },
+    {
+        "youtube_id": "wWdWPHi6MIU",
+        "titulo": "Recife: Sororidade no surfe feminino | Maré das Marias",
+        "veiculo": "Canal OFF",
+        "ordem": 4,
+    },
+    {
+        "youtube_id": "_-OJixeW06g",
+        "titulo": "Paraíso natural nos arredores de Pernambuco! | Verão de Boa",
+        "veiculo": "Canal OFF",
+        "ordem": 5,
+    },
+    {
+        "youtube_id": "IcK9PPoDD_s",
+        "titulo": "Todas Para o Mar — projeto de inclusão pelo surfe em Maracaípe",
+        "veiculo": "Marco Zero Conteúdo",
+        "ordem": 6,
+    },
+]
+
+POSTS_INSTAGRAM = [
+    "Dbajq6KEbFn",
+    "DbYXA6BRAd1",
+    "DbBeZd3o_ca",
+    "DbAmWOJoG3_",
+    "DaRNmOGgAzK",
+    "DaLqkb1owG_",
+    "DaG6fupgC0K",
+    "DaG2OKLR-cB",
+]
+
+
 class Command(BaseCommand):
     help = "Seed inicial: categorias, selos de sócio, projetos base e notícias."
 
@@ -209,6 +261,23 @@ class Command(BaseCommand):
             if not criada and not meta.regiao:
                 meta.regiao = regiao
                 meta.save(update_fields=["regiao"])
+
+        for video in VIDEOS:
+            Video.objects.update_or_create(
+                youtube_id=video["youtube_id"],
+                defaults={
+                    "titulo": video["titulo"],
+                    "veiculo": video["veiculo"],
+                    "ordem": video["ordem"],
+                    "publicado": True,
+                },
+            )
+
+        for posicao, codigo in enumerate(POSTS_INSTAGRAM, start=1):
+            PostInstagram.objects.get_or_create(
+                url=f"https://www.instagram.com/p/{codigo}/",
+                defaults={"ordem": posicao, "publicado": True},
+            )
 
         if not options["sem_noticias"]:
             agora = timezone.now()

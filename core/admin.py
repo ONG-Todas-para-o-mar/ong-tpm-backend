@@ -11,7 +11,9 @@ from .models import (
     Mensagem,
     MetaCampanha,
     Noticia,
+    PostInstagram,
     User,
+    Video,
 )
 
 
@@ -82,3 +84,17 @@ class MensagemAdmin(admin.ModelAdmin):
     list_display = ("nome", "email", "assunto", "lida", "respondida", "criada_em")
     list_filter = ("assunto", "lida", "respondida")
     search_fields = ("nome", "email", "mensagem")
+
+
+@admin.register(Video)
+class VideoAdmin(admin.ModelAdmin):
+    list_display = ("titulo", "veiculo", "youtube_id", "publicado", "ordem", "publicado_em")
+    list_filter = ("publicado", "veiculo")
+    search_fields = ("titulo", "veiculo")
+
+
+@admin.register(PostInstagram)
+class PostInstagramAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "publicado", "ordem", "publicado_em")
+    list_filter = ("publicado",)
+    search_fields = ("url", "legenda")

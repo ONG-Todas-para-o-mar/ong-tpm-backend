@@ -27,7 +27,9 @@ from .models import (
     Mensagem,
     MetaCampanha,
     Noticia,
+    PostInstagram,
     User,
+    Video,
 )
 from .permissions import IsAdminOng, IsAdminOngOrReadOnly, IsOwnerOrAdmin
 from .serializers import (
@@ -47,10 +49,12 @@ from .serializers import (
     NoticiaSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
+    PostInstagramSerializer,
     RankingEntrySerializer,
     RegisterSerializer,
     SociosSerializer,
     UserSerializer,
+    VideoSerializer,
 )
 
 
@@ -278,6 +282,33 @@ class NoticiaViewSet(viewsets.ModelViewSet):
             serializer.save(publicada_em=None)
         else:
             serializer.save()
+
+
+class VideoViewSet(viewsets.ModelViewSet):
+    serializer_class = VideoSerializer
+    permission_classes = [IsAdminOngOrReadOnly]
+    pagination_class = None
+    filterset_fields = ["publicado", "veiculo"]
+    search_fields = ["titulo", "veiculo", "descricao"]
+
+    def get_queryset(self):
+        qs = Video.objects.all()
+        if not _is_admin(self.request):
+            qs = qs.filter(publicado=True)
+        return qs
+
+
+class PostInstagramViewSet(viewsets.ModelViewSet):
+    serializer_class = PostInstagramSerializer
+    permission_classes = [IsAdminOngOrReadOnly]
+    pagination_class = None
+    filterset_fields = ["publicado"]
+
+    def get_queryset(self):
+        qs = PostInstagram.objects.all()
+        if not _is_admin(self.request):
+            qs = qs.filter(publicado=True)
+        return qs
 
 
 class DoacaoViewSet(viewsets.ModelViewSet):

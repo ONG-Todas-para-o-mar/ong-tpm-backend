@@ -12,7 +12,11 @@ from .models import (
     Mensagem,
     MetaCampanha,
     Noticia,
+    PostInstagram,
     User,
+    Video,
+    extrair_codigo_instagram,
+    extrair_youtube_id,
 )
 
 
@@ -432,6 +436,64 @@ class SociosSerializer(serializers.Serializer):
     total_socios = serializers.IntegerField()
     total_com_selo = serializers.IntegerField()
     selos = SeloComSociosSerializer(many=True)
+
+
+class VideoSerializer(serializers.ModelSerializer):
+    # Aceita a URL inteira colada do YouTube; validate_youtube_id reduz ao id de
+    # 11 caracteres antes de salvar. Sem isso, o max_length do modelo barraria a URL.
+    youtube_id = serializers.CharField(max_length=300)
+    url = serializers.CharField(read_only=True)
+    embed_url = serializers.CharField(read_only=True)
+    thumbnail = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = Video
+        fields = [
+            "id",
+            "titulo",
+            "youtube_id",
+            "veiculo",
+            "descricao",
+            "publicado_em",
+            "ordem",
+            "publicado",
+            "url",
+            "embed_url",
+            "thumbnail",
+        ]
+
+    def validate_youtube_id(self, value):
+        codigo = extrair_youtube_id(value)
+        if not codigo:
+            raise serializers.ValidationError(
+                "Cole o link do vídeo do YouTube ou o id de 11 caracteres."
+            )
+        return codigo
+
+
+class PostInstagramSerializer(serializers.ModelSerializer):
+    codigo = serializers.CharField(read_only=True)
+    embed_url = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = PostInstagram
+        fields = [
+            "id",
+            "url",
+            "codigo",
+            "embed_url",
+            "legenda",
+            "publicado_em",
+            "ordem",
+            "publicado",
+        ]
+
+    def validate_url(self, value):
+        if not extrair_codigo_instagram(value):
+            raise serializers.ValidationError(
+                "Use o link de um post, reel ou IGTV (instagram.com/p/...)."
+            )
+        return value
 
 
 class HealthCheckSerializer(serializers.Serializer):
