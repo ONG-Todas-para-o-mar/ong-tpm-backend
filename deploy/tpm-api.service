@@ -1,0 +1,31 @@
+# Servico do backend Django (Gunicorn).
+#
+# Instalar:
+#   sudo cp deploy/tpm-api.service /etc/systemd/system/tpm-api.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now tpm-api
+#   sudo systemctl status tpm-api
+#
+# As variaveis de ambiente NAO entram aqui: o python-decouple le o arquivo
+# .env direto de /srv/tpm/ong-tpm-backend/.env. Usar EnvironmentFile daria
+# erro de parse em valores com espaco, como DEFAULT_FROM_EMAIL.
+
+[Unit]
+Description=TPM API (Django + Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=tpm
+Group=www-data
+WorkingDirectory=/srv/tpm/ong-tpm-backend
+ExecStart=/srv/tpm/ong-tpm-backend/.venv/bin/gunicorn tpm_api.wsgi:application     --bind 127.0.0.1:8000     --workers 3     --timeout 60     --access-logfile -     --error-logfile -
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

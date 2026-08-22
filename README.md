@@ -374,13 +374,18 @@ Com o servidor rodando, acesse:
 
 ## Deploy
 
-O repositório já vem com três caminhos prontos:
+> **Passo a passo completo para `tpmtodasparaomar.org`** (Cloudflare + Supabase + VPS
+> Hostinger), incluindo DNS, certificado e as armadilhas de cada etapa:
+> **[DEPLOY.md](DEPLOY.md)**.
+
+O repositório também traz caminhos prontos para plataformas gerenciadas:
 
 | Arquivo | Uso |
 |---|---|
 | `Dockerfile` | Imagem única: `collectstatic` no build, `migrate` + `gunicorn` no start |
 | `Procfile` | Heroku / Railway / Dokku (`release` roda as migrações) |
 | `render.yaml` | Render.com com Postgres gerenciado provisionado junto |
+| `deploy/` | Nginx, unit do systemd e script de deploy para VPS Ubuntu |
 
 Checklist de produção:
 
@@ -388,7 +393,10 @@ Checklist de produção:
 2. `DATABASE_URL` apontando para o Postgres
 3. `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` e `CSRF_TRUSTED_ORIGINS` com o domínio real
 4. `EMAIL_BACKEND` SMTP configurado (senão a recuperação de senha não envia nada)
-5. Arquivos de mídia (`/media/`) em storage externo — o `static()` do `urls.py` só serve em `DEBUG`
+5. `S3_BUCKET` e companhia apontando para o bucket de imagens — sem isso as fotos enviadas
+   pelo painel ficam no disco do servidor e somem no próximo deploy
+6. `python manage.py criar_admin` para o primeiro acesso (lê `ADMIN_EMAIL` e `ADMIN_PASSWORD`)
+7. Um monitor de uptime batendo em `/api/health/`
 
 Com `DEBUG=False` o Django já liga HSTS, cookies seguros, `X-Frame-Options: DENY` e redirect para HTTPS.
 
