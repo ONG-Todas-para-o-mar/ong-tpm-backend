@@ -29,9 +29,11 @@ from .models import (
 )
 from .permissions import IsAdminOng, IsAdminOngOrReadOnly, IsOwnerOrAdmin
 from .serializers import (
+    AdminStatsSerializer,
     BadgeSerializer,
     CategoriaSerializer,
     ChangePasswordSerializer,
+    DashboardPublicoSerializer,
     DoacaoSerializer,
     DoadorSerializer,
     ImpactoLogSerializer,
@@ -44,6 +46,7 @@ from .serializers import (
     PasswordResetSerializer,
     RankingEntrySerializer,
     RegisterSerializer,
+    SociosSerializer,
     UserSerializer,
 )
 
@@ -266,6 +269,8 @@ class DoacaoViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Doacao.objects.select_related("doador__user", "meta")
+        if getattr(self, "swagger_fake_view", False) or not self.request.user.is_authenticated:
+            return qs.none()
         if _is_admin(self.request):
             return qs
         return qs.filter(doador__user=self.request.user)
@@ -386,7 +391,7 @@ class DoadorViewSet(viewsets.ReadOnlyModelViewSet):
 
 class SociosView(generics.GenericAPIView):
     permission_classes = [AllowAny]
-    serializer_class = BadgeSerializer
+    serializer_class = SociosSerializer
 
     def get(self, request):
         selos = []
@@ -516,6 +521,7 @@ def _serie_diaria(queryset, dias):
 
 class DashboardPublicoView(generics.GenericAPIView):
     permission_classes = [AllowAny]
+    serializer_class = DashboardPublicoSerializer
 
     def get(self, request):
         confirmadas = Doacao.objects.filter(status=Doacao.CONFIRMADA)
@@ -540,6 +546,7 @@ class DashboardPublicoView(generics.GenericAPIView):
 
 class AdminStatsView(generics.GenericAPIView):
     permission_classes = [IsAdminOng]
+    serializer_class = AdminStatsSerializer
 
     def get(self, request):
         dias = int(request.query_params.get("dias", 14))

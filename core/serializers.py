@@ -1,4 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
@@ -155,7 +156,7 @@ class MetaSerializer(serializers.ModelSerializer):
     categoria_id = serializers.PrimaryKeyRelatedField(
         source="categoria", queryset=Categoria.objects.all(), write_only=True
     )
-    progresso_pct = serializers.ReadOnlyField()
+    progresso_pct = serializers.FloatField(read_only=True)
     total_doacoes = serializers.SerializerMethodField()
 
     class Meta:
@@ -178,6 +179,7 @@ class MetaSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["valor_atual", "criada_em"]
 
+    @extend_schema_field(serializers.IntegerField())
     def get_total_doacoes(self, obj):
         return getattr(obj, "doacoes_confirmadas", None) or obj.doacoes.filter(
             status=Doacao.CONFIRMADA
@@ -213,6 +215,7 @@ class NoticiaListSerializer(serializers.ModelSerializer):
             "criada_em",
         ]
 
+    @extend_schema_field(serializers.CharField())
     def get_autor_nome(self, obj):
         if not obj.autor:
             return ""
@@ -257,6 +260,7 @@ class DoadorSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["total_doado", "socio", "socio_desde", "desde"]
 
+    @extend_schema_field(BadgeSerializer(many=True))
     def get_badges(self, obj):
         return BadgeSerializer(
             [db.badge for db in obj.badges_obtidas.select_related("badge").all()],
@@ -289,6 +293,7 @@ class DoacaoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["doador", "gateway_ref", "criada_em", "confirmada_em"]
 
+    @extend_schema_field(serializers.CharField())
     def get_doador_nome(self, obj):
         return obj.doador.nome_publico
 
@@ -355,3 +360,75 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 class ChangePasswordSerializer(serializers.Serializer):
     senha_atual = serializers.CharField()
     nova_senha = serializers.CharField(validators=[validate_password])
+
+
+class SerieDiariaSerializer(serializers.Serializer):
+    dia = serializers.DateField()
+    label = serializers.CharField()
+    total = serializers.FloatField()
+    count = serializers.IntegerField()
+
+
+class DashboardPublicoSerializer(serializers.Serializer):
+    total_arrecadado = serializers.DecimalField(max_digits=12, decimal_places=2)
+    doadores_ativos = serializers.IntegerField()
+    doacoes_confirmadas = serializers.IntegerField()
+    socios = serializers.IntegerField()
+    ticket_medio = serializers.FloatField()
+    campanhas_ativas = serializers.IntegerField()
+    projetos_total = serializers.IntegerField()
+    noticias_publicadas = serializers.IntegerField()
+    serie_14d = SerieDiariaSerializer(many=True)
+
+
+class MetodoResumoSerializer(serializers.Serializer):
+    metodo = serializers.CharField()
+    total = serializers.FloatField()
+    count = serializers.IntegerField()
+
+
+class MetaResumoSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    titulo = serializers.CharField()
+    valor_atual = serializers.DecimalField(max_digits=12, decimal_places=2)
+    valor_alvo = serializers.DecimalField(max_digits=12, decimal_places=2)
+    progresso_pct = serializers.FloatField()
+    prazo = serializers.DateField(allow_null=True)
+
+
+class AdminStatsSerializer(serializers.Serializer):
+    total_arrecadado = serializers.DecimalField(max_digits=12, decimal_places=2)
+    doacoes_confirmadas = serializers.IntegerField()
+    doacoes_pendentes = serializers.IntegerField()
+    doadores_ativos = serializers.IntegerField()
+    socios = serializers.IntegerField()
+    ticket_medio = serializers.FloatField()
+    recorrencia_pct = serializers.FloatField()
+    mensagens_nao_lidas = serializers.IntegerField()
+    campanhas_ativas = serializers.IntegerField()
+    campanhas_arquivadas = serializers.IntegerField()
+    noticias_rascunho = serializers.IntegerField()
+    por_metodo = MetodoResumoSerializer(many=True)
+    serie = SerieDiariaSerializer(many=True)
+    metas_ativas = MetaResumoSerializer(many=True)
+    recentes = DoacaoSerializer(many=True)
+
+
+class SocioResumoSerializer(serializers.Serializer):
+    doador_id = serializers.IntegerField()
+    nome = serializers.CharField()
+    desde = serializers.DateField()
+    socio = serializers.BooleanField()
+
+
+class SeloComSociosSerializer(BadgeSerializer):
+    socios = SocioResumoSerializer(many=True, read_only=True)
+
+    class Meta(BadgeSerializer.Meta):
+        fields = BadgeSerializer.Meta.fields + ["socios"]
+
+
+class SociosSerializer(serializers.Serializer):
+    total_socios = serializers.IntegerField()
+    total_com_selo = serializers.IntegerField()
+    selos = SeloComSociosSerializer(many=True)
