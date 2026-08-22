@@ -397,12 +397,15 @@ Com o servidor rodando, acesse:
 > Hostinger), incluindo DNS, certificado e as armadilhas de cada etapa:
 > **[DEPLOY.md](DEPLOY.md)**.
 
+Resumo do custo, sem hibernação: **~R$ 33/mês** — domínio ~R$ 5, backend no Railway ~R$ 28,
+e frontend (Netlify), banco e imagens (Supabase) no plano gratuito.
+
 O repositório também traz caminhos prontos para plataformas gerenciadas:
 
 | Arquivo | Uso |
 |---|---|
 | `Dockerfile` | Imagem única: `collectstatic` no build, `migrate` + `gunicorn` no start |
-| `Procfile` | Heroku / Railway / Dokku (`release` roda as migrações) |
+| `Procfile` | **Railway** / Heroku / Dokku (2 workers, cabe nos 512 MB dos planos de entrada) |
 | `render.yaml` | Render.com com Postgres gerenciado provisionado junto |
 | `deploy/` | Nginx, unit do systemd e script de deploy para VPS Ubuntu |
 

@@ -10,25 +10,62 @@ Runbook para `tpmtodasparaomar.org`.
 ## Escolhendo onde hospedar
 
 O frontend é estático e roda de graça em qualquer lugar. O custo está no **backend Django**,
-que precisa de um processo Python rodando o tempo todo.
+que precisa de um processo Python de pé o tempo todo.
 
-| Opção | Custo/mês | Deploy pelo GitHub | Hiberna? |
+### Sem hibernação (recomendado para o site oficial)
+
+| Opção | Custo/mês | Deploy pelo GitHub | Observação |
 |---|---|---|---|
-| **Render (free)** | **R$ 0** | sim, a cada push | sim, após ~15 min parado (~50s na volta) |
-| Render (Starter) | ~R$ 40 (US$ 7) | sim | não |
-| Railway (Hobby) | ~R$ 28 (US$ 5) | sim | não |
-| Fly.io | ~R$ 15–30 | via GitHub Actions | não |
-| VPS Hostinger | ~R$ 30 | não, é `git pull` no servidor | não |
-| Hospedagem Django Hostinger | ~R$ 71 | — | não |
+| **Railway (Hobby)** | **US$ 5 ≈ R$ 28** | sim, a cada push | O plano já inclui US$ 5 de uso; um Django deste porte consome bem menos |
+| Render (Starter) | US$ 7 ≈ R$ 40 | sim, a cada push | Preço fixo, 512 MB |
+| Fly.io | ~US$ 3–5 ≈ R$ 17–28 | via GitHub Actions | Mais barato, mas o deploy exige um passo a mais |
+| DigitalOcean App Platform | US$ 5 ≈ R$ 28 | sim, a cada push | Equivalente ao Render |
+| VPS Hostinger KVM 1 | ~R$ 30 | não, é `git pull` no servidor | Você administra o servidor |
+| Hospedagem Django Hostinger | ~R$ 71 | — | O que vocês estavam vendo |
 
-**Recomendação: Render no plano free.** É deploy automático a cada push, igual à Netlify,
-custa zero e o `render.yaml` já está neste repositório. A hibernação é o único incômodo —
-e para a apresentação basta abrir o site alguns minutos antes. Se depois quiserem tirar a
-espera, Railway a ~R$ 28 ou Render Starter a ~R$ 40 resolvem, sem mudar nada no código.
+**Recomendação: Railway.** É o mais barato entre os que publicam direto do GitHub, não
+hiberna e o `Procfile` deste repositório já funciona lá sem ajuste.
 
-De qualquer forma, sai bem abaixo dos R$ 70,99.
+### Custo real do site no ar
 
-### Arquitetura recomendada
+| Item | Custo | Por quê |
+|---|---|---|
+| Domínio `.org` (Cloudflare) | ~US$ 11/ano ≈ **R$ 5/mês** | Preço de custo, sem markup |
+| Frontend (Netlify Free) | **R$ 0** | 100 GB de tráfego/mês, muito além do necessário |
+| Backend (Railway Hobby) | **~R$ 28/mês** | Sem hibernação |
+| Banco + imagens (Supabase Free) | **R$ 0** | 500 MB de banco e 1 GB de storage |
+| Monitor de uptime (UptimeRobot) | **R$ 0** | Avisa se cair |
+| **Total** | **~R$ 33/mês** | |
+
+Menos da metade dos R$ 70,99 — e com deploy automático, que o plano da Hostinger não dá.
+
+### Se quiserem apertar mais
+
+- **Render Free (R$ 0)**: só o domínio, ~R$ 5/mês. Mas hiberna após 15 min parado e a
+  primeira visita seguinte espera ~50s. Serve para homologação, não para o site oficial.
+- **Fly.io (~R$ 17)**: mais barato que o Railway, ao custo de configurar o deploy por
+  GitHub Actions em vez de conectar o repositório e pronto.
+
+### O que ainda não está coberto nesse valor
+
+Duas coisas que um site "de verdade" costuma ter e que aqui ficam de fora do plano gratuito:
+
+1. **Backup do banco com retenção.** O Supabase Free não faz. O plano Pro custa US$ 25/mês
+   (~R$ 140) — caro para o porte da ONG. A alternativa sem custo é a equipe rodar um dump
+   periódico e guardar fora da plataforma:
+
+   ```bash
+   pg_dump "$DATABASE_URL" --no-owner --format=custom --file=tpm-$(date +%F).dump
+   ```
+
+   > **Não versione esse arquivo.** O banco tem nome, e-mail, telefone e CPF de doadores;
+   > os repositórios são públicos e isso seria vazamento de dado pessoal. Guarde num drive
+   > privado da organização.
+
+2. **E-mail transacional.** Sem SMTP, o link de recuperação de senha não sai. Resend e Brevo
+   têm plano gratuito com folga para o volume da ONG — custo R$ 0, só configuração.
+
+### Arquitetura
 
 ```
                  tpmtodasparaomar.org
@@ -39,27 +76,17 @@ De qualquer forma, sai bem abaixo dos R$ 70,99.
                           │
               /api/*  →  proxy da Netlify
                           │
-                  Render (Django + Gunicorn)
+                Railway ou Render (Django + Gunicorn)
                           │
             ┌─────────────┴─────────────┐
       Supabase Postgres         Supabase Storage
       (dados)                   (fotos)
 ```
 
-**O truque que vale ouro:** a Netlify repassa `/api/*` para o Render. O navegador só
+**O truque que vale ouro:** a Netlify repassa `/api/*` para o backend. O navegador só
 conversa com `tpmtodasparaomar.org`, então **não existe CORS**, não existe preflight, e o
 `VITE_API_URL` continua sendo `/api`. Isso já está no `netlify.toml` do repositório do
 frontend.
-
-### Custo total
-
-| Item | Custo |
-|---|---|
-| Domínio `.org` na Cloudflare | ~US$ 10–12/ano |
-| Netlify Free | R$ 0 |
-| Render Free | R$ 0 |
-| Supabase Free | R$ 0 |
-| **Total** | **~R$ 5/mês** (só o domínio, diluído) |
 
 ---
 
@@ -75,7 +102,7 @@ não o Transaction pooler:
 
 - O **Transaction pooler** (porta `6543`) roda pgbouncer em modo transação, que quebra os
   prepared statements do Django e é incompatível com o `conn_max_age=600` das settings.
-- A **conexão direta** dos projetos novos só responde em IPv6, e o Render sai por IPv4.
+- A **conexão direta** dos projetos novos só responde em IPv6, e essas plataformas saem por IPv4.
 
 A URL fica assim:
 
@@ -91,20 +118,26 @@ postgresql://postgres.SEU-REF:SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/pos
 3. Anote o **endpoint S3** e a **region** dessa tela.
 
 Sem isso as fotos enviadas pelo painel vão para o disco do servidor e **somem no próximo
-deploy** — no Render o disco é efêmero.
+deploy** — nessas plataformas o disco é efêmero.
 
 ---
 
-## Passo 2 — Backend no Render
+## Passo 2 — Backend no Railway
 
-1. <https://render.com> → entre com a conta do GitHub.
-2. **New + → Blueprint** → escolha `ONG-Todas-para-o-mar/ong-tpm-backend`.
-   O Render lê o `render.yaml` e monta o serviço sozinho.
-3. Preencha as variáveis marcadas como "sync: false":
+1. <https://railway.app> → entre com a conta do GitHub → **New Project → Deploy from GitHub repo**
+   → `ONG-Todas-para-o-mar/ong-tpm-backend`.
+2. O Railway detecta o Python pelo `requirements.txt` e o `.python-version`, e usa o
+   `Procfile` deste repositório para subir o Gunicorn. Não precisa configurar build.
+3. Em **Settings → Networking**, clique em **Generate Domain**. Guarde a URL
+   (`...up.railway.app`) — ela vai no `netlify.toml` no Passo 3.
+4. Em **Variables**, preencha:
 
 | Variável | Valor |
 |---|---|
-| `DJANGO_ALLOWED_HOSTS` | `ong-tpm-backend.onrender.com,tpmtodasparaomar.org` |
+| `DJANGO_SECRET_KEY` | gere uma: `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `DJANGO_DEBUG` | `False` |
+| `DJANGO_ADMIN_URL` | `dj-admin` |
+| `DJANGO_ALLOWED_HOSTS` | `SEU-APP.up.railway.app,tpmtodasparaomar.org` |
 | `DATABASE_URL` | a URL do Session pooler do Passo 1 |
 | `FRONTEND_URL` | `https://tpmtodasparaomar.org` |
 | `CORS_ALLOWED_ORIGINS` | `https://tpmtodasparaomar.org` |
@@ -116,16 +149,34 @@ deploy** — no Render o disco é efêmero.
 | `S3_REGION` | `sa-east-1` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | o primeiro acesso ao painel |
 
-4. Deploy. As migrations rodam sozinhas no start.
-5. No **Shell** do Render, popule os dados iniciais:
+5. Em **Settings → Deploy → Pre-Deploy Command**, coloque:
 
-```bash
-python manage.py seed
-python manage.py criar_admin
-```
+   ```
+   python manage.py migrate --noinput && python manage.py collectstatic --noinput
+   ```
 
-6. Teste: `https://ong-tpm-backend.onrender.com/api/health/` deve devolver
+   O `release:` do `Procfile` é entendido pelo Render e pelo Heroku; no Railway o
+   equivalente é esse campo.
+
+6. Faça o deploy e popule os dados iniciais. No Railway isso vai em
+   **Settings → Deploy → Custom Start Command**, temporariamente, ou pelo CLI:
+
+   ```bash
+   railway run python manage.py seed
+   railway run python manage.py criar_admin
+   ```
+
+7. Teste: `https://SEU-APP.up.railway.app/api/health/` deve devolver
    `{"status":"ok","banco":"ok"}`.
+
+### Alternativa: Render
+
+Se preferirem o Render, o `render.yaml` já está no repositório e o caminho é ainda mais
+curto: **New + → Blueprint** → escolher o repositório → preencher as mesmas variáveis da
+tabela acima. As migrations rodam no start, e os comandos iniciais saem pelo **Shell** do
+painel.
+
+O `render.yaml` vem com `plan: free` — **troque para `starter`** se não quiser hibernação.
 
 ---
 
@@ -135,7 +186,8 @@ python manage.py criar_admin
 2. **Add new site → Import an existing project** → `ong-tpm-frontend`.
    O `netlify.toml` já define build e publish; não mexa em nada.
 3. **Antes do primeiro deploy**, edite o `netlify.toml` no repositório trocando
-   `https://SEU-BACKEND.onrender.com` pela URL real do Render, nos três blocos de redirect.
+   `https://SEU-BACKEND.onrender.com` pela URL real do backend (Railway ou Render), nos três
+   blocos de redirect.
 4. Deploy. A Netlify publica a cada push na `main`.
 
 ---
@@ -158,7 +210,7 @@ python manage.py criar_admin
 > redirecionamento. Se quiser mesmo usar o proxy, o modo SSL precisa ser **Full (strict)**.
 
 4. Espere o certificado (alguns minutos) e confira `https://tpmtodasparaomar.org`.
-5. Volte no Render e ajuste `DJANGO_ALLOWED_HOSTS`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`
+5. Volte no backend e ajuste `DJANGO_ALLOWED_HOSTS`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`
    e `CSRF_TRUSTED_ORIGINS` com o domínio final.
 
 ---
@@ -168,18 +220,17 @@ python manage.py criar_admin
 Cadastre um monitor gratuito (UptimeRobot, Better Stack) em
 `https://tpmtodasparaomar.org/api/health/` a cada 5 minutos.
 
-Serve para três coisas: avisa se o site cair, evita que o projeto do Supabase entre em pausa
-(o plano gratuito suspende projetos parados por 7 dias) e mantém o Render acordado boa parte
-do tempo.
+Serve para duas coisas: avisa se o site cair e evita que o projeto do Supabase entre em pausa
+— o plano gratuito suspende projetos parados por 7 dias.
 
 ---
 
 ## Depois do primeiro deploy
 
 Não há comando de deploy: **push na `main` já publica**. A Netlify recompila o site e o
-Render recompila a API, cada um no seu tempo.
+Railway (ou Render) recompila a API, cada um no seu tempo.
 
-Para rodar um comando pontual no backend, use o **Shell** do Render:
+Para rodar um comando pontual no backend, use o `railway run` ou o **Shell** do Render:
 
 ```bash
 python manage.py seed
@@ -242,7 +293,7 @@ Atualizações depois: `./deploy/deploy.sh`.
 
 | Sintoma | Onde olhar |
 |---|---|
-| Primeira visita demora ~50s | Normal no Render free: o serviço estava hibernando |
+| Primeira visita demora ~50s | Só acontece no Render free: o serviço estava hibernando. No Railway ou no Render Starter não ocorre |
 | Painel `/admin/` dá 404 ou tela do Django | Proxy pegando `/admin/`. Só `/api/` e `/dj-admin/` vão para o backend |
 | Site em loop de redirecionamento | Proxy da Cloudflare ligado junto com o SSL da Netlify → deixe em **DNS only** |
 | `DisallowedHost` | Domínio faltando em `DJANGO_ALLOWED_HOSTS` |
