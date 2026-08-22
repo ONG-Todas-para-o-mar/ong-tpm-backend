@@ -18,4 +18,6 @@ class IsOwnerOrAdmin(BasePermission):
         if request.user.is_admin_ong:
             return True
         owner = getattr(obj, "doador", None)
-        return bool(owner and owner.user_id == request.user.id)
+        if not (owner and owner.user_id == request.user.id):
+            return False
+        return request.method in SAFE_METHODS
