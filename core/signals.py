@@ -31,8 +31,13 @@ def sincronizar_selos(doador):
 
 @receiver(post_save, sender=User)
 def ensure_doador(sender, instance, created, **kwargs):
-    if created and not instance.is_admin_ong:
+    if not instance.is_admin_ong:
         Doador.objects.get_or_create(user=instance)
+        return
+
+    doador = Doador.objects.filter(user=instance, total_doado=0).first()
+    if doador and not doador.doacoes.exists() and not doador.badges_obtidas.exists():
+        doador.delete()
 
 
 @receiver(post_save, sender=Doacao)

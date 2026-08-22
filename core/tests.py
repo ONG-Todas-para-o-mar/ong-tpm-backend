@@ -550,3 +550,31 @@ def test_ranking_usa_selo_de_maior_ordem(api, doador_user):
     r = api.get("/api/ranking/")
     assert r.data[0]["badge"] == "Sócio Maracaípe"
 
+@pytest.mark.django_db
+def test_admin_nao_fica_com_perfil_de_doador_vazio():
+    user = User.objects.create_user(username="gestao@tpm.local", password="senha12345")
+    assert Doador.objects.filter(user=user).exists()
+
+    user.is_admin_ong = True
+    user.save()
+    assert not Doador.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_admin_que_doou_mantem_o_perfil_de_doador(doador_user):
+    doador = Doador.objects.get(user=doador_user)
+    confirmar(Doacao.objects.create(doador=doador, valor=Decimal("40.00")))
+
+    doador_user.is_admin_ong = True
+    doador_user.save()
+
+    doador.refresh_from_db()
+    assert doador.total_doado == Decimal("40.00")
+
+
+@pytest.mark.django_db
+def test_perfil_de_doador_e_recriado_se_sumir(doador_user):
+    Doador.objects.filter(user=doador_user).delete()
+    doador_user.save()
+    assert Doador.objects.filter(user=doador_user).exists()
+
