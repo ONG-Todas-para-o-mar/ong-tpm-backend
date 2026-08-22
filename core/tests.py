@@ -730,3 +730,20 @@ def test_post_instagram_despublicado_some_do_publico(api, admin_user):
 
     api.force_authenticate(admin_user)
     assert len(api.get("/api/instagram/").data) == 1
+
+
+def test_django_admin_nao_ocupa_a_rota_do_painel_react():
+    """O painel da ONG e o Django admin nao podem disputar /admin/.
+
+    Servindo os dois no mesmo dominio, um proxy em /admin/ mandaria
+    /admin/campanhas para o Django e derrubaria o painel inteiro.
+    """
+    from django.conf import settings
+    from django.urls import Resolver404, resolve
+
+    assert settings.DJANGO_ADMIN_URL == "dj-admin/"
+    assert resolve("/dj-admin/").app_names == ["admin"]
+
+    for rota in ("/admin/", "/admin/campanhas", "/admin/noticias"):
+        with pytest.raises(Resolver404):
+            resolve(rota)

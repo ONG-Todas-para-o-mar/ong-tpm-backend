@@ -159,6 +159,10 @@ CORS_ALLOWED_ORIGINS = config(
 
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
 
+# O painel da ONG (React) mora em /admin/. Se o Django admin ficasse tambem em
+# /admin/, servir os dois no mesmo dominio derrubaria o painel.
+DJANGO_ADMIN_URL = config("DJANGO_ADMIN_URL", default="dj-admin").strip("/") + "/"
+
 EMAIL_BACKEND = config(
     "EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend"
 )

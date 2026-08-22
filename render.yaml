@@ -1,10 +1,22 @@
+# Render — "New +" > "Blueprint" > escolher este repositorio. O deploy roda a
+# cada push na main, sem cartao no plano free.
+#
+# O banco e o storage ficam no Supabase, entao aqui nao ha banco gerenciado:
+# preencha DATABASE_URL com a string do Session pooler (porta 5432).
+#
+# Plano free: o servico hiberna apos ~15 min sem acesso e a primeira
+# requisicao seguinte leva ~50s. Para a apresentacao, abra o site alguns
+# minutos antes. Trocar para o plano pago remove a hibernacao.
+
 services:
   - type: web
     name: ong-tpm-backend
     runtime: python
     plan: free
+    region: oregon
+    branch: main
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: python manage.py migrate --noinput && gunicorn tpm_api.wsgi:application --bind 0.0.0.0:$PORT --workers 3
+    startCommand: python manage.py migrate --noinput && gunicorn tpm_api.wsgi:application --bind 0.0.0.0:$PORT --workers 2
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION
@@ -13,19 +25,32 @@ services:
         generateValue: true
       - key: DJANGO_DEBUG
         value: "False"
+      - key: DJANGO_ADMIN_URL
+        value: dj-admin
+      # Preencher no painel do Render (marcados como sync: false)
       - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_URL
         sync: false
       - key: CORS_ALLOWED_ORIGINS
         sync: false
       - key: CSRF_TRUSTED_ORIGINS
         sync: false
-      - key: FRONTEND_URL
+      - key: S3_BUCKET
         sync: false
-      - key: DATABASE_URL
-        fromDatabase:
-          name: ong-tpm-db
-          property: connectionString
-
-databases:
-  - name: ong-tpm-db
-    plan: free
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_PUBLIC_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

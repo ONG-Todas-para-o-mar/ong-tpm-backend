@@ -387,7 +387,7 @@ Com o servidor rodando, acesse:
 | **Swagger UI** | [http://localhost:8000/api/schema/swagger/](http://localhost:8000/api/schema/swagger/) |
 | **ReDoc** | [http://localhost:8000/api/schema/redoc/](http://localhost:8000/api/schema/redoc/) |
 | **Schema OpenAPI (JSON)** | [http://localhost:8000/api/schema/](http://localhost:8000/api/schema/) |
-| **Django Admin** | [http://localhost:8000/admin/](http://localhost:8000/admin/) |
+| **Django Admin** | [http://localhost:8000/dj-admin/](http://localhost:8000/dj-admin/) |
 
 ---
 
@@ -405,6 +405,10 @@ O repositório também traz caminhos prontos para plataformas gerenciadas:
 | `Procfile` | Heroku / Railway / Dokku (`release` roda as migrações) |
 | `render.yaml` | Render.com com Postgres gerenciado provisionado junto |
 | `deploy/` | Nginx, unit do systemd e script de deploy para VPS Ubuntu |
+
+> **O Django admin fica em `/dj-admin/`, não em `/admin/`.** O painel da ONG (React) usa
+> `/admin/`; servindo os dois no mesmo domínio, um proxy em `/admin/` mandaria
+> `/admin/campanhas` para o Django e derrubaria o painel. Configurável por `DJANGO_ADMIN_URL`.
 
 Checklist de produção:
 
